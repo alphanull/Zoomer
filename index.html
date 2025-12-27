@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zoomer Demo</title>
+    <style>
+        :root {
+            --ui-bg: rgba(28, 28, 30, 0.85);
+            --ui-accent: #007aff;
+            --ui-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: white;
+        }
+
+        #app {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            height: 100svh;
+            background-color: #333;
+        }
+
+        #container {
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1;
+            top: 5vh;
+            right: 5vw;
+            bottom: 5vh;
+            left: 5vw;
+            border-radius: 1.5em;
+            background-color: #555;
+        }
+
+        #container.bounds-enabled {
+            overflow: hidden;
+            box-shadow: 0 0.625em 2.5em rgba(0, 0, 0, 0.8);
+        }
+
+        #zoomer-element {
+            width: 1920px;
+            height: 1080px;
+            outline: none;
+            background-image: url('https://picsum.photos/2560/1440');
+            background-position: center;
+            background-size: cover;
+            box-shadow: 0 0.625em 2.5em rgba(0, 0, 0, 0.8);
+            cursor: grab;
+            flex: none; /* Prevents flexbox from shrinking the element */
+        }
+
+        .bounds-enabled #zoomer-element {
+            box-shadow: none;
+        }
+
+        /* Floating Pro UI */
+        #ui {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            box-sizing: border-box;
+            width: 20em;
+            max-height: calc(100vh - 2.5em);
+            max-height: calc(100svh - 2.5em);
+            top: 1.25em;
+            right: 1.25em;
+            padding: 1.5em;
+            border: 1px solid var(--ui-border);
+            border-radius: 1.5em;
+            background: var(--ui-bg);
+            box-shadow: 0 0.625em 2.5em rgba(0, 0, 0, 0.5);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+            backdrop-filter: blur(1.5625em);
+            overflow-y: auto;
+        }
+
+        #ui.hidden {
+            opacity: 0;
+            transform: translateX(20em);
+            pointer-events: none;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 699px) {
+            #ui {
+                width: auto;
+                height: 40%;
+                top: auto;
+                right: 0.9375em;
+                bottom: 0.9375em;
+                left: 0.9375em;
+                border-radius: 1.875em 1.875em 1.5em 1.5em;
+            }
+
+            #ui.hidden {
+                transform: translateY(50%);
+            }
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: #fff;
+        }
+
+        .section-title {
+            margin: 1.4em 0;
+            padding-bottom: 0.375em;
+            border-bottom: 1px solid var(--ui-border);
+            font-size: 0.7rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.0625em;
+        }
+
+        .control-group { margin-bottom: 0.8em; }
+        .control-group + .section-title { margin-top: 0.6em; }
+
+        label {
+            display: block;
+            margin-bottom: 0.5em;
+            font-size: 0.75rem;
+            color: #ccc;
+        }
+
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--ui-accent);
+        }
+
+        select, button {
+            width: 100%;
+            padding: 0.4em 0.75em;
+            border: 1px solid var(--ui-border);
+            border-radius: 0.5em;
+            background: rgba(255, 255, 255, 0.08);
+            font-size: 0.85rem;
+            color: white;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        select:hover,
+        button:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.625em;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5em;
+            margin: 0;
+            padding: 0.625em;
+            border-radius: 0.625em;
+            background: rgba(255, 255, 255, 0.05);
+            font-size: 0.75rem;
+            color: #ccc;
+            cursor: pointer;
+        }
+
+        #status {
+            margin-top: 1.25em;
+            padding: 0.9375em;
+            border: 1px solid var(--ui-border);
+            border-radius: 0.75em;
+            background: rgba(0, 0, 0, 0.3);
+            font-family: 'SF Mono', monospace;
+            font-size: 0.7rem;
+            color: #0f0;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.5em;
+            margin-top: 0.625em;
+        }
+
+        .primary-btn {
+            border: none;
+            background: var(--ui-accent);
+            font-weight: 600;
+        }
+
+        /* UI Toggle Button */
+        #ui-toggle {
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 101;
+            width: 2.75em;
+            height: 2.75em;
+            top: 1.25em;
+            right: 1.25em;
+            border: 1px solid var(--ui-border);
+            border-radius: 1.375em;
+            background: var(--ui-bg);
+            color: white;
+            box-shadow: 0 0.25em 0.9375em rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            backdrop-filter: blur(1.25em);
+        }
+
+    </style>
+</head>
+<body>
+    <div id="app">
+
+        <div id="container" class="bounds-enabled">
+            <div id="zoomer-element"></div>
+        </div>
+
+        <button id="ui-toggle" title="Toggle Controls">⚙️</button>
+
+        <div id="ui">
+            <h1>Zoomer Demo</h1>
+
+            <div class="section-title">Physics & Feel</div>
+            <div class="control-group">
+                <label class="checkbox-label"><input type="checkbox" id="physics-enabled" checked> Physics enabled</label>
+            </div>
+
+            <div class="control-group">
+                <label>Friction (<span id="friction-val">0.1</span>)</label>
+                <input type="range" id="friction" min="0" max="0.2" step="0.01" value="0.1">
+            </div>
+            <div class="control-group">
+                <label>Spring Stiffness (<span id="stiffness-val">0.2</span>)</label>
+                <input type="range" id="stiffness" min="0.01" max="0.3" step="0.01" value="0.2">
+            </div>
+            <div class="control-group">
+                <label>Resistance (<span id="resistance-val">0.8</span>)</label>
+                <input type="range" id="resistance" min="0" max="1" step="0.1" value="0.8">
+            </div>
+            <div class="control-group">
+                <label>Max Elasticity (<span id="elasticity-val">100</span>px)</label>
+                <input type="range" id="elasticity" min="0" max="400" step="10" value="100">
+            </div>
+
+            <div class="section-title">Constraints</div>
+            <div class="control-group">
+                <label>Min Scale (<span id="minScale-val">0.25</span>)</label>
+                <input type="range" id="minScale" min="0.1" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Max Scale (<span id="maxScale-val">4.00</span>)</label>
+                <input type="range" id="maxScale" min="1" max="10" step="0.5" value="4">
+            </div>
+
+            <div class="control-group">
+                <label>Pan Mode</label>
+                <select id="pan-enabled">
+                    <option value="on">On (free pan)</option>
+                    <option value="xAxis">X-Axis only</option>
+                    <option value="yAxis">Y-Axis only</option>
+                    <option value="off">Off</option>
+                </select>
+            </div>
+
+            <div class="checkbox-group">
+                <label class="checkbox-label"><input type="checkbox" id="zoom-enabled" checked> Zoom</label>
+                <label class="checkbox-label"><input type="checkbox" id="rotate-enabled" checked> Rotate</label>
+            </div>
+
+            <div class="section-title">Fitting & Bounds</div>
+
+            <div class="control-group">
+                <select id="fit-container">
+                    <option value="none">Initial: 1:1</option>
+                    <option value="contain">Initial: Contain</option>
+                    <option selected value="cover">Initial: Cover</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="auto-min-scale"> AutoMinScale (prevent zoom below fit)
+                </label>
+            </div>
+            <div class="control-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" checked id="use-bounds"> Enable Boundaries
+                </label>
+            </div>
+
+            <div class="section-title">Programmatic API</div>
+            <div class="btn-group">
+                <button id="reset-btn" class="primary-btn">Reset</button>
+                <button id="center-btn">Center & 45&deg;</button>
+            </div>
+
+            <div id="status">
+                X: 0.00 | Y: 0.00<br>
+                Scale: 1.00<br>
+                Rotation: 0.00&deg;
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import Zoomer from './src/Zoomer.js';
+
+        const el = document.getElementById('zoomer-element'),
+              container = document.getElementById('container'),
+              ui = document.getElementById('ui'),
+              uiToggle = document.getElementById('ui-toggle'),
+              statusEl = document.getElementById('status'),
+              statusXyNode = statusEl.childNodes[0],
+              statusScaleNode = statusEl.childNodes[2],
+              statusRotationNode = statusEl.childNodes[4];
+
+        const zoomer = new Zoomer(el, {
+            container: container,
+            boundsEnabled: true,
+            fitContainer: 'cover'
+        });
+
+        // Toggle UI
+        uiToggle.onclick = () => ui.classList.toggle('hidden');
+
+        // Helpers
+        const updateVal = (id, val) => document.getElementById(id + '-val').textContent = val;
+
+        // Listeners
+        document.getElementById('friction').oninput = (e) => {
+            zoomer.options.friction = parseFloat(e.target.value);
+            updateVal('friction', e.target.value);
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('stiffness').oninput = (e) => {
+            zoomer.options.springStiffness = parseFloat(e.target.value);
+            updateVal('stiffness', e.target.value);
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('resistance').oninput = (e) => {
+            zoomer.options.resistance = parseFloat(e.target.value);
+            updateVal('resistance', e.target.value);
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('elasticity').oninput = (e) => {
+            zoomer.options.maxElasticity = parseFloat(e.target.value);
+            updateVal('elasticity', e.target.value);
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('minScale').oninput = (e) => {
+            zoomer.options.minScale = parseFloat(e.target.value);
+            updateVal('minScale', parseFloat(e.target.value).toFixed(2));
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('maxScale').oninput = (e) => {
+            zoomer.options.maxScale = parseFloat(e.target.value);
+            updateVal('maxScale', parseFloat(e.target.value).toFixed(2));
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('pan-enabled').onchange = (e) => {
+            zoomer.options.panEnabled = e.target.value;
+            if (e.target.value === 'off') zoomer.applyTransform({ x: 0, y: 0 });
+        };
+        document.getElementById('zoom-enabled').onchange = (e) => {
+            zoomer.options.zoomEnabled = e.target.checked;
+            if (!e.target.checked) zoomer.applyTransform({ scale: zoomer.state.fitScale || 1 });
+        };
+        document.getElementById('rotate-enabled').onchange = (e) => {
+            zoomer.options.rotationEnabled = e.target.checked;
+            if (!e.target.checked) zoomer.applyTransform({ rotation: 0 });
+        };
+
+        const physicsSliders = ['friction', 'stiffness', 'resistance', 'elasticity'];
+        const setPhysicsSlidersDisabled = (disabled) => {
+            physicsSliders.forEach(id => {
+                const slider = document.getElementById(id);
+                slider.disabled = disabled;
+                slider.closest('.control-group').style.opacity = disabled ? 0.4 : 1;
+            });
+        };
+
+        document.getElementById('physics-enabled').onchange = (e) => {
+            zoomer.options.physicsEnabled = e.target.checked;
+            setPhysicsSlidersDisabled(!e.target.checked);
+            zoomer.updateLayout();
+        };
+
+        const updateMinScaleDisabled = () => {
+            const autoMin = document.getElementById('auto-min-scale').checked,
+                  fitMode = document.getElementById('fit-container').value,
+                  disabled = autoMin && fitMode !== 'none',
+                  slider = document.getElementById('minScale');
+            slider.disabled = disabled;
+            slider.closest('.control-group').style.opacity = disabled ? 0.4 : 1;
+        };
+
+        document.getElementById('fit-container').onchange = (e) => {
+            zoomer.options.fitContainer = e.target.value;
+            updateMinScaleDisabled();
+            zoomer.updateLayout(true);
+        };
+
+        document.getElementById('auto-min-scale').onchange = (e) => {
+            zoomer.options.autoMinScale = e.target.checked;
+            updateMinScaleDisabled();
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('use-bounds').onchange = (e) => {
+            zoomer.options.boundsEnabled = e.target.checked;
+            container.classList.toggle('bounds-enabled', e.target.checked);
+            zoomer.updateLayout();
+        };
+
+        document.getElementById('reset-btn').onclick = () => zoomer.reset();
+        document.getElementById('center-btn').onclick = () => zoomer.applyTransform({ x: 0, y: 0, scale: 2, rotation: 45 });
+
+        // Hooks
+        zoomer.options.onUpdate = (state) => {
+            statusXyNode.textContent = `X: ${state.x.toFixed(2)} | Y: ${state.y.toFixed(2)}`;
+            statusScaleNode.textContent = `Scale: ${state.scale.toFixed(2)}`;
+            statusRotationNode.textContent = `Rotation: ${state.rotation.toFixed(2)}°`;
+        };
+
+        zoomer.options.onInteractionStart = () => ui.style.opacity = '0.5';
+        zoomer.options.onInteractionEnd = () => ui.style.opacity = '1';
+    </script>
+</body>
+</html>
+
