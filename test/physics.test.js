@@ -181,6 +181,33 @@ describe('PhysicsEngine', () => {
 
             expect(state.vx).toBe(0);
         });
+
+        it('ignores a frame with no elapsed time', () => {
+            state.isInteracting = true;
+
+            engine.captureMomentum(0);
+
+            expect(state.vx).toBe(0);
+            expect(state.vy).toBe(0);
+            expect(state.vs).toBe(0);
+            expect(state.vr).toBe(0);
+        });
+
+        it('keeps the state finite when interaction ends before the next frame', () => {
+            // pointerdown: interaction starts, the first frame of the loop runs at once
+            state.isInteracting = true;
+            engine.startLoop();
+            engine.stop();
+
+            // A quick tap: pointerup comes before the next animation frame
+            state.isInteracting = false;
+            engine.applyPhysics(1, 0.5, 4);
+
+            expect(Number.isFinite(state.x)).toBe(true);
+            expect(Number.isFinite(state.y)).toBe(true);
+            expect(Number.isFinite(state.scale)).toBe(true);
+            expect(Number.isFinite(state.rotation)).toBe(true);
+        });
     });
 
     describe('checkMotion', () => {
