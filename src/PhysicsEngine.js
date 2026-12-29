@@ -167,6 +167,11 @@ export default class PhysicsEngine {
      */
     captureMomentum(timeScale) {
 
+        // The first frame of a loop runs at once, with no time elapsed: it carries no velocity, and
+        // dividing by zero would put NaN into the state (0 / 0), which a tap ending before the next
+        // frame carries over into the position, scale and rotation
+        if (timeScale <= 0) return;
+
         const instantVx = this.frameMove.x / timeScale,
               instantVy = this.frameMove.y / timeScale,
               instantVs = this.frameMove.s / timeScale,
